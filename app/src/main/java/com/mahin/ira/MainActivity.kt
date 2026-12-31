@@ -174,6 +174,37 @@ Sadharon proshno ba lekhar kaj hole action none rekhe say te uttor dao.
         return JSONObject(resp).getJSONArray("content").getJSONObject(0).getString("text")
     }
 
+       private fun askGemini(): String {
+        val key = getSharedPreferences("ira", MODE_PRIVATE).getString("key", "") ?: ""
+        val contents = JSONArray()
+        for (i in 0 until history.length()) {
+            val m = history.getJSONObject(i)
+            val role = if (m.getString("role") == "assistant") "model" else "user"
+            contents.put(
+                JSONObject().put("role", role).put(
+                    "parts", JSONArray().put(JSONObject().put("text", m.getString("content")))
+                )
+            )
+        }
+        val body = JSONObject()
+            .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system))))
+            .put("contents", contents)
+            .put("generationConfig", JSONObject().put("responseMimeType", "application/json"))
+        val c = URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent")
+            .openConnection() as HttpURLConnection
+        c.requestMethod = "POST"
+        c.setRequestProperty("x-goog-api-key", key)
+        c.setRequestProperty("content-type", "application/json")
+        c.doOutput = true
+        c.outputStream.use { it.write(body.toString().toByteArray()) }
+        val code = c.responseCode
+        val stream = if (code in 200..299) c.inputStream else c.errorStream
+        val resp = stream.bufferedReader().readText()
+        if (code !in 200..299) throw Exception("HTTP $code: $resp")
+        return JSONObject(resp).getJSONArray("candidates").getJSONObject(0)
+            .getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text")
+    } 
+    
     private fun act(reply: String) {
         var say = reply
         var action = "none"
